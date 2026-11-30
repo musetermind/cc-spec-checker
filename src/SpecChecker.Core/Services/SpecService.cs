@@ -75,6 +75,22 @@ public static class SpecService
             var pnpId = s["PNPDeviceID"]?.ToString();
             var pciId = GetPciId(pnpId);
             var brand = GetGpuBrand(pnpId);
+            // WMI can report "Microsoft Basic Display Adapter" while the
+            // driver is actually loaded — Task Manager reads DXGI, not
+            // WMI, so it shows the real name. When WMI says Basic, take
+            // the name DXGI reports for the same PCI id instead. If DXGI
+            // agrees it is Basic (no driver loaded), the name stays
+            // Basic: the fix only helps when WMI and DXGI disagree.
+            // Done before the VRAM lookup so the corrected name is also
+            // used for the registry fallback, which matches by name.
+            if (name.Contains("Microsoft Basic Display Adapter", StringComparison.OrdinalIgnoreCase)
+                && pciId != null && dxgiVram.TryGetValue(pciId, out var dxName)
+                && !string.IsNullOrWhiteSpace(dxName.description)
+                && !dxName.description.Contains("Microsoft Basic Display Adapter", StringComparison.OrdinalIgnoreCase))
+            {
+                Logger.Write($"GPU name: WMI said '{name}', DXGI says '{dxName.description}' — using DXGI.");
+                name = dxName.description;
+            }
             string? vram = null;
             ulong bytes = 0, sharedBytes = 0;
             if (pciId != null && dxgiVram.TryGetValue(pciId, out var dx))
@@ -113,9 +129,12 @@ public static class SpecService
             // Integrated graphics has no board partner: the subsystem
             // vendor would only name the board maker (ASUS on the bench),
             // which reads wrong next to a name that already says Intel
-            // or AMD. Same test as the shared-memory label — tiny
-            // dedicated memory plus a shared pool.
-            if (bytes > 0 && bytes <= 512UL * 1024 * 1024 && sharedBytes > 0)
+            // or AMD. Decided from the name, not from the VRAM lookup
+            // succeeding — when VRAM is unknown (bytes == 0) the old
+            // VRAM test never fired and the brand leaked onto the
+            // iGPU line. The VRAM test stays as a second net for
+            // integrated parts whose name does not match.
+            if (IsIntegratedGpu(name) || (bytes > 0 && bytes <= 512UL * 1024 * 1024 && sharedBytes > 0))
                 brand = null;
             int? temp = null;
             int? hotspot = null;
@@ -708,6 +727,32 @@ public static class SpecService
             Logger.Write("WMI query failed: " + ex.Message);
         }
         return list;
+    }
+
+    /// <summary>
+    /// Is this an integrated GPU, by name? Intel UHD / HD / Iris and
+    /// the bare AMD "Radeon(TM) Graphics" APU name. Discrete cards
+    /// never match: Intel Arc carries "Arc" in the name, AMD discrete
+    /// cards carry RX / Pro / Vega / VII. "Microsoft Basic Display
+    /// Adapter" matches too — a basic adapter has no board partner
+    /// either, and its subsystem vendor would only name the board
+    /// maker. The name test is what keeps the brand off the iGPU
+    /// line when VRAM is unknown and the VRAM test cannot fire.
+    /// </summary>
+    private static bool IsIntegratedGpu(string name)
+    {
+        if (name.Contains("UHD Graphics", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("HD Graphics", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("Iris", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("Basic Display Adapter", StringComparison.OrdinalIgnoreCase))
+            return true;
+        if (name.Contains("Radeon(TM) Graphics", StringComparison.OrdinalIgnoreCase))
+            return true;
+        return name.Contains("Radeon Graphics", StringComparison.OrdinalIgnoreCase)
+            && !name.Contains("RX", StringComparison.OrdinalIgnoreCase)
+            && !name.Contains("Pro", StringComparison.OrdinalIgnoreCase)
+            && !name.Contains("Vega", StringComparison.OrdinalIgnoreCase)
+            && !name.Contains("VII", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Board manufacturer, for driver-hub hints.</summary>

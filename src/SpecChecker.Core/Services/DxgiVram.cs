@@ -21,7 +21,11 @@ namespace SpecChecker.Core.Services;
 /// SpecService.GetPciId from WMI PNPDeviceID. The shared figure matters
 /// for integrated GPUs: DXGI reports a tiny dedicated memory (often
 /// 128 MB) and the real usable graphics memory as shared system memory,
-/// so the shared number is what keeps the label honest.
+/// so the shared number is what keeps the label honest. The adapter
+/// description rides along too — it is the same source Task Manager
+/// uses for the GPU name, so SpecService can substitute it when WMI
+/// reports "Microsoft Basic Display Adapter" for a card whose driver
+/// is actually loaded.
 /// </summary>
 internal static class DxgiVram
 {
@@ -68,9 +72,9 @@ internal static class DxgiVram
         return Marshal.GetDelegateForFunctionPointer<T>(fnPtr);
     }
 
-    public static Dictionary<string, (ulong dedicated, ulong shared)> GetVramByPciId()
+    public static Dictionary<string, (ulong dedicated, ulong shared, string description)> GetVramByPciId()
     {
-        var map = new Dictionary<string, (ulong, ulong)>(StringComparer.OrdinalIgnoreCase);
+        var map = new Dictionary<string, (ulong, ulong, string)>(StringComparer.OrdinalIgnoreCase);
         IntPtr factory = IntPtr.Zero;
         try
         {
@@ -113,7 +117,7 @@ internal static class DxgiVram
                     Logger.Write($"DXGI: adapter {i}: '{desc.Description}' " +
                                  $"PCI {desc.VendorId:X4}&{desc.DeviceId:X4} VRAM={vram} bytes, Shared={shared} bytes.");
                     if (vram > 0)
-                        map[$"{desc.VendorId:X4}&{desc.DeviceId:X4}"] = (vram, shared);
+                        map[$"{desc.VendorId:X4}&{desc.DeviceId:X4}"] = (vram, shared, desc.Description);
                 }
                 finally
                 {

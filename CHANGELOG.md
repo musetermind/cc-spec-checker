@@ -5,6 +5,19 @@ build 1 is 0.1, build 2 is 0.2, and so on; build 18 ships as 1.8 — the
 0.x series ends here, the app is stable, so the next release moves to
 1.x. The version number is shown in the window title and the header.
 
+## 2.4.1 — 2026-11-30
+
+- The Graphics card headline no longer reads "VRAM unknown VRAM" when
+  memory cannot be determined: the fallback is "Unknown", so the
+  headline reads "Unknown VRAM".
+- Integrated graphics never shows a board-partner brand, even when VRAM
+  is unknown: integrated-ness is decided from the GPU name (Intel UHD /
+  HD / Iris, AMD APU), not from the VRAM lookup succeeding.
+- The GPU name no longer trusts WMI alone: when WMI reports "Microsoft
+  Basic Display Adapter" but DXGI reports the real name for the same
+  card, the DXGI name is shown. When DXGI agrees there is no driver,
+  the name stays as reported.
+
 ## 2.4 — 2026-11-26
 
 - AMD Ryzen temperature now reads: LibreHardwareMonitor reports the

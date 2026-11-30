@@ -518,7 +518,10 @@ public partial class MainWindow : Window
         var gpu = m.Gpus.FirstOrDefault();
         if (gpu != null)
         {
-            var vram = gpu.VramText ?? "VRAM unknown";
+            // Fallback must not contain "VRAM": the headline below
+            // appends " VRAM" to this value, so "VRAM unknown" used to
+            // render as "VRAM unknown VRAM".
+            var vram = gpu.VramText ?? "Unknown";
             // Board-partner brand next to the model (Sithu, 0.16):
             // "NVIDIA GeForce RTX 3070 · Zotac". No brand when unknown.
             var gpuLines = new List<(string Text, IBrush? Brush)>
