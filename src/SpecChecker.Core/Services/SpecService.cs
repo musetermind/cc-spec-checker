@@ -25,7 +25,7 @@ public static class SpecService
         uint l2 = 0, l3 = 0;
         foreach (var s in Query("SELECT Name, NumberOfCores, NumberOfLogicalProcessors, L2CacheSize, L3CacheSize FROM Win32_Processor"))
         {
-            cpuName = s["Name"]?.ToString() ?? "?";
+            cpuName = StripClockTail(s["Name"]?.ToString() ?? "?");
             cores = s["NumberOfCores"] is uint c ? (int)c : 0;
             threads = s["NumberOfLogicalProcessors"] is uint t ? (int)t : 0;
             l2 = s["L2CacheSize"] is uint l2v ? l2v : 0;
@@ -727,6 +727,35 @@ public static class SpecService
             Logger.Write("WMI query failed: " + ex.Message);
         }
         return list;
+    }
+
+    /// <summary>
+    /// Strips the base-clock tail Intel writes into the WMI processor
+    /// name ("Intel(R) Core(TM) i5-10400F CPU @ 2.90GHz" ->
+    /// "Intel(R) Core(TM) i5-10400F CPU"). The clock is the base clock,
+    /// not the boost, and the model number already identifies the chip —
+    /// the same reason the MaxClockSpeed field was removed (build 11).
+    /// Only a trailing " @ N.NNGHz" is cut: AMD, Core Ultra and ARM
+    /// names carry no clock tail and pass through unchanged, and a " @"
+    /// anywhere else in the name is left alone.
+    /// </summary>
+    private static string StripClockTail(string name)
+    {
+        var at = name.LastIndexOf(" @ ", StringComparison.Ordinal);
+        if (at <= 0) return name;
+        var tail = name[(at + 3)..];
+        if (!tail.EndsWith("GHz", StringComparison.OrdinalIgnoreCase)
+            && !tail.EndsWith("MHz", StringComparison.OrdinalIgnoreCase)) return name;
+        var num = tail[..^3];
+        if (num.Length == 0) return name;
+        var dot = false;
+        foreach (var ch in num)
+        {
+            if (ch >= '0' && ch <= '9') continue;
+            if (ch == '.' && !dot) { dot = true; continue; }
+            return name;
+        }
+        return name[..at];
     }
 
     /// <summary>

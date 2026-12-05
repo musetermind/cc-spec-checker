@@ -5,6 +5,10 @@ build 1 is 0.1, build 2 is 0.2, and so on; build 18 ships as 1.8 — the
 0.x series ends here, the app is stable, so the next release moves to
 1.x. The version number is shown in the window title and the header.
 
+## 2.4.2 — 2026-12-05
+
+- The Processor card headline no longer shows the base clock Intel writes into the Windows name: "Intel Core i5-10400F CPU @ 2.90GHz" now reads "Intel Core i5-10400F CPU". The clock was the base clock, not the boost, and the model number already says which chip it is. AMD, Core Ultra and ARM names never carried a clock tail, so they are unchanged.
+
 ## 2.4.1 — 2026-11-30
 
 - The Graphics card headline no longer reads "VRAM unknown VRAM" when
