@@ -179,13 +179,26 @@ public static class SpecService
         // one. (InterleaveDataDepth was asked for in 0.16-1.8 for the
         // channel mode; the 1.9 rule is by stick count, so it is not
         // asked for any more.)
-        foreach (var s in Query("SELECT DeviceLocator, Capacity, Speed, SMBIOSMemoryType, Manufacturer FROM Win32_PhysicalMemory"))
+        foreach (var s in Query("SELECT DeviceLocator, Capacity, Speed, ConfiguredClockSpeed, SMBIOSMemoryType, Manufacturer FROM Win32_PhysicalMemory"))
         {
             var cap = Convert.ToUInt64(s["Capacity"]);
             total += cap;
-            uint speed = s["Speed"] is uint sp ? sp : 0;
+            // Speed is the module's rated (SPD) speed — on many boards
+            // the JEDEC base (2133 on DDR4) even with XMP running 3600.
+            // ConfiguredClockSpeed is the speed the stick is actually
+            // running at, the number Task Manager shows. Show the
+            // actual speed; fall back to the rated one only when the
+            // board reports no configured speed. Both values go to the
+            // log so the choice is auditable. (ConfiguredClockSpeed is
+            // one of the 36 real properties on the class, unlike
+            // CASLatency — asking for it cannot kill the query.)
+            uint rated = s["Speed"] is uint sp ? sp : 0;
+            uint configured = s["ConfiguredClockSpeed"] is uint cc ? cc : 0;
+            uint speed = configured > 0 ? configured : rated;
+            var slot = s["DeviceLocator"]?.ToString() ?? "?";
+            Logger.Write($"RAM stick {slot}: Speed={rated}MHz, ConfiguredClockSpeed={configured}MHz -> {speed}MHz.");
             var vendor = s["Manufacturer"]?.ToString()?.Trim() ?? "";
-            sticks.Add(new RamStick(s["DeviceLocator"]?.ToString() ?? "?", cap, speed, vendor));
+            sticks.Add(new RamStick(slot, cap, speed, vendor));
             if (string.IsNullOrEmpty(memType) && s["SMBIOSMemoryType"] is uint mt)
                 memType = MemoryTypeName(mt, speed);
         }

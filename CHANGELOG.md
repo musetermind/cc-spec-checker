@@ -5,6 +5,10 @@ build 1 is 0.1, build 2 is 0.2, and so on; build 18 ships as 1.8 — the
 0.x series ends here, the app is stable, so the next release moves to
 1.x. The version number is shown in the window title and the header.
 
+## 2.4.3 — 2026-12-17
+
+- The Memory card now shows the speed the RAM is actually running at. It read the module's rated SPD speed, which many boards report as the JEDEC base (2133 on DDR4) even with XMP running 3600 — so a 3600 kit read as 2133MHz while Task Manager showed 3600. The card, the per-stick lines and the text report now use the configured clock speed, falling back to the rated speed only when a board reports no configured value.
+
 ## 2.4.2 — 2026-12-05
 
 - The Processor card headline no longer shows the base clock Intel writes into the Windows name: "Intel Core i5-10400F CPU @ 2.90GHz" now reads "Intel Core i5-10400F CPU". The clock was the base clock, not the boost, and the model number already says which chip it is. AMD, Core Ultra and ARM names never carried a clock tail, so they are unchanged.
