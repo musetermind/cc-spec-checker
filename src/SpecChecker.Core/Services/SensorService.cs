@@ -41,6 +41,18 @@ internal static class SensorService
                     var name = s.Name ?? "";
                     var v = (int)Math.Round(s.Value.Value);
                     if (hw.HardwareType == HardwareType.Cpu)
+                        Logger.Write($"CPU temp sensor '{name}': {v}C.");
+                    // A reading of 0 is a failed read, not a cold CPU:
+                    // LHM creates the AMD "Core (Tctl/Tdie)" sensor even
+                    // when the SMU cannot be read (no PawnIO driver, or
+                    // not elevated) and reports 0 for it. Counting that
+                    // as a real temp showed "0C package" and hid the
+                    // install/admin guidance the card exists to give
+                    // (Ryzen 7 9700X, 2026-12-23). Skip it so the card
+                    // falls through to the honest branch.
+                    if (v <= 0)
+                        continue;
+                    if (hw.HardwareType == HardwareType.Cpu)
                     {
                         if (name.Contains("Package", StringComparison.OrdinalIgnoreCase))
                             package ??= v;
@@ -90,8 +102,12 @@ internal static class SensorService
                 if (hw.HardwareType != HardwareType.Memory) continue;
                 foreach (var s in hw.Sensors)
                 {
-                    if (s.SensorType == SensorType.Temperature && s.Value.HasValue)
-                        return (int)Math.Round(s.Value.Value);
+                    if (s.SensorType != SensorType.Temperature || !s.Value.HasValue)
+                        continue;
+                    var v = (int)Math.Round(s.Value.Value);
+                    // Same 0-is-a-failed-read rule as the CPU sensors.
+                    if (v > 0)
+                        return v;
                 }
             }
         }
